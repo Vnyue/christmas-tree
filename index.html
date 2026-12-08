@@ -1551,9 +1551,120 @@
       /* =========================================================
        * 5. Wish Plaques System (Default: "岁岁平安")
        * ========================================================= */
+      /* Shared wish board: wishes are stored in a Cloudflare Worker + KV
+       * backend (API_BASE) so everyone opening the same link sees the same
+       * wishes. localStorage only keeps an offline backup and the delete
+       * tokens for wishes this browser created. */
+      const API_BASE = "https://xmas-wishes.nfan41818.workers.dev";
       const STORAGE_KEY = "xmas_tree_wishes_v1";
+      const TOKEN_KEY = "xmas_tree_wish_tokens_v1";
+      const MIGRATED_KEY = "xmas_tree_wishes_migrated_v1";
 
-      // Carefully placed anchor coordinates on the tree foliage
+      function getDeleteToken(id) {
+        try {
+          const map = JSON.parse(localStorage.getItem(TOKEN_KEY) || "{}");
+          return typeof map[id] === "string" ? map[id] : "";
+        } catch (_) {
+          return "";
+        }
+      }
+
+      function storeDeleteToken(id, token) {
+        try {
+          const map = JSON.parse(localStorage.getItem(TOKEN_KEY) || "{}");
+          map[id] = token;
+          localStorage.setItem(TOKEN_KEY, JSON.stringify(map));
+        } catch (_) {
+          // Ignore storage access errors
+        }
+      }
+
+      function dropDeleteToken(id) {
+        try {
+          const map = JSON.parse(localStorage.getItem(TOKEN_KEY) || "{}");
+          delete map[id];
+          localStorage.setItem(TOKEN_KEY, JSON.stringify(map));
+        } catch (_) {
+          // Ignore storage access errors
+        }
+      }
+
+      function readLocalBackup() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter((w) => w && typeof w.text === "string" && !w.isDefault);
+        } catch (_) {
+          return [];
+        }
+      }
+
+      async function loadWishes() {
+        const defaultWish = { id: "default-peace", text: "岁岁平安", isDefault: true };
+        wishes = [defaultWish];
+        try {
+          const res = await fetch(`${API_BASE}/api/wishes`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const shared = Array.isArray(data.wishes)
+            ? data.wishes.filter((w) => w && typeof w.text === "string")
+            : [];
+          shared.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          wishes = [defaultWish, ...shared];
+          // Offline backup of the shared list (without delete tokens).
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(shared));
+          } catch (_) {
+            // Ignore storage access errors
+          }
+          // One-time migration: wishes this browser had saved locally before
+          // the shared board existed are uploaded once, then cleared.
+          try {
+            if (!localStorage.getItem(MIGRATED_KEY)) {
+              const local = readLocalBackup().filter(
+                (w) => !shared.some((s) => s.text === w.text)
+              );
+              for (const w of local) {
+                try {
+                  const r = await fetch(`${API_BASE}/api/wishes`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text: w.text }),
+                  });
+                  if (r.ok) {
+                    const created = await r.json();
+                    storeDeleteToken(created.id, created.deleteToken);
+                    wishes.push({ id: created.id, text: created.text, createdAt: created.createdAt });
+                  }
+                } catch (_) {
+                  // Migration of one wish failing must not block the rest.
+                }
+              }
+              localStorage.setItem(MIGRATED_KEY, "1");
+            }
+          } catch (_) {
+            // Ignore migration errors; shared wishes already loaded.
+          }
+        } catch (_) {
+          // Backend unreachable: fall back to the local backup so the tree
+          // still shows wishes this browser has seen before.
+          wishes = [defaultWish, ...readLocalBackup()];
+        }
+        renderWishPlaques();
+      }
+
+      function saveWishes() {
+        // Shared wishes live on the server; this only refreshes the local
+        // offline backup. Kept for compatibility with the old call sites.
+        try {
+          const userWishes = wishes.filter((w) => !w.isDefault);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(userWishes));
+        } catch (_) {
+          // Ignore storage access errors
+        }
+      }
       const PLAQUE_SLOTS = [
         { x: 318, y: 204 }, // Default slot for "岁岁平安"
         { x: 248, y: 282 },
@@ -1573,33 +1684,6 @@
 
       let wishes = [];
       let activeModalWishId = null;
-
-      function loadWishes() {
-        const defaultWish = { id: "default-peace", text: "岁岁平安", isDefault: true };
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-              const userWishes = parsed.filter((w) => w && typeof w.text === "string" && !w.isDefault);
-              wishes = [defaultWish, ...userWishes];
-              return;
-            }
-          }
-        } catch (_) {
-          // Ignore storage access errors in restricted environments
-        }
-        wishes = [defaultWish];
-      }
-
-      function saveWishes() {
-        try {
-          const userWishes = wishes.filter((w) => !w.isDefault);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(userWishes));
-        } catch (_) {
-          // Ignore storage access errors
-        }
-      }
 
       function getSlotForIndex(idx) {
         if (idx < PLAQUE_SLOTS.length) {
@@ -1750,7 +1834,9 @@
           ? "树梢默认守护心愿 · 愿岁月常安"
           : "挂在圣诞树上的心愿 · 点击树身可为它点亮星光";
         const delBtn = document.getElementById("wish-delete-btn");
-        delBtn.hidden = !!wish.isDefault;
+        // Only the browser that hung a wish holds its delete token, so only
+        // its owner sees the take-down button; the default wish is never deletable.
+        delBtn.hidden = !!wish.isDefault || !getDeleteToken(wish.id);
         modal.classList.add("open");
       }
 
@@ -2237,8 +2323,8 @@
         canopy.addEventListener("click", handleTreeClick);
         topStar.addEventListener("click", handleTreeClick);
 
-        // Hang wish form
-        wishForm.addEventListener("submit", (e) => {
+        // Hang wish form — saved to the shared board so everyone sees it.
+        wishForm.addEventListener("submit", async (e) => {
           e.preventDefault();
           const text = wishInput.value.trim();
           if (!text) {
@@ -2246,9 +2332,24 @@
             wishInput.focus();
             return;
           }
+          let created = null;
+          try {
+            const res = await fetch(`${API_BASE}/api/wishes`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ text }),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            created = await res.json();
+          } catch (_) {
+            showToast("🌐 愿望没能存到共享愿望板，检查网络后再试一次吧");
+            return;
+          }
+          storeDeleteToken(created.id, created.deleteToken);
           const newWish = {
-            id: `wish-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            text,
+            id: created.id,
+            text: created.text,
+            createdAt: created.createdAt,
             isDefault: false
           };
           const newIdx = wishes.length;
@@ -2299,8 +2400,24 @@
         wishModal.addEventListener("click", (e) => {
           if (e.target === wishModal) closeWishModal();
         });
-        wishDeleteBtn.addEventListener("click", () => {
+        wishDeleteBtn.addEventListener("click", async () => {
           if (!activeModalWishId) return;
+          const token = getDeleteToken(activeModalWishId);
+          if (!token) {
+            showToast("🍃 这张愿望牌不是你挂的，只有挂它的人能取下");
+            return;
+          }
+          try {
+            const res = await fetch(`${API_BASE}/api/wishes?id=${encodeURIComponent(activeModalWishId)}`, {
+              method: "DELETE",
+              headers: { "X-Delete-Token": token },
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          } catch (_) {
+            showToast("🌐 取下失败，检查网络后再试一次吧");
+            return;
+          }
+          dropDeleteToken(activeModalWishId);
           wishes = wishes.filter((w) => w.id !== activeModalWishId || w.isDefault);
           saveWishes();
           renderWishPlaques();
