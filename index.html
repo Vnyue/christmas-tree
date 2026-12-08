@@ -1,0 +1,2344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>雪夜星愿 · 交互式电子圣诞树</title>
+  <style>
+    :root {
+      --bg-top: #071326;
+      --bg-bottom: #12284c;
+      --glass-bg: rgba(11, 25, 49, 0.58);
+      --glass-border: rgba(255, 255, 255, 0.18);
+      --glass-highlight: rgba(255, 255, 255, 0.08);
+      --gold: #ffd970;
+      --gold-deep: #d49622;
+      --text-main: #f4f7ff;
+      --text-sub: rgba(224, 234, 255, 0.78);
+      --tree-aura: rgba(255, 210, 110, 0.22);
+      --star-aura: rgba(255, 224, 120, 0.85);
+    }
+
+    body[data-light-mode="warm"] {
+      --tree-aura: rgba(255, 196, 86, 0.30);
+      --star-aura: rgba(255, 210, 100, 0.95);
+    }
+
+    body[data-light-mode="ice"] {
+      --tree-aura: rgba(115, 214, 255, 0.28);
+      --star-aura: rgba(180, 238, 255, 0.92);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      color: var(--text-main);
+      background: linear-gradient(180deg, var(--bg-top) 0%, #0b1c38 52%, var(--bg-bottom) 100%);
+      user-select: none;
+    }
+
+    /* Scene Root */
+    .scene {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    /* Ambient Starry Sky */
+    .sky-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .star-dot {
+      position: absolute;
+      border-radius: 50%;
+      background: #ffffff;
+      animation: twinkle var(--dur, 4s) ease-in-out infinite;
+      animation-delay: var(--delay, 0s);
+    }
+
+    .star-dot.cross::before,
+    .star-dot.cross::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.95), transparent 70%);
+    }
+
+    .star-dot.cross::before {
+      width: 12px;
+      height: 1.5px;
+    }
+
+    .star-dot.cross::after {
+      width: 1.5px;
+      height: 12px;
+    }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: var(--min-op, 0.25); transform: scale(0.85); }
+      50% { opacity: var(--max-op, 0.95); transform: scale(1.18); }
+    }
+
+    /* Moon & Soft Halo */
+    .moon-wrap {
+      position: absolute;
+      top: clamp(56px, 9vh, 88px);
+      right: clamp(20px, 9vw, 120px);
+      width: clamp(56px, 8vw, 88px);
+      height: clamp(56px, 8vw, 88px);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .moon-halo {
+      position: absolute;
+      inset: -115%;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        rgba(225, 240, 255, 0.24) 0%,
+        rgba(176, 210, 255, 0.11) 34%,
+        rgba(120, 168, 235, 0.04) 58%,
+        transparent 75%
+      );
+      animation: moonBreathe 7s ease-in-out infinite;
+    }
+
+    .moon-disc {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fffef6 0%, #eef5ff 55%, #cfdff5 100%);
+      box-shadow:
+        0 0 28px rgba(226, 240, 255, 0.55),
+        0 0 65px rgba(170, 208, 255, 0.28),
+        inset -8px -8px 18px rgba(145, 175, 218, 0.35);
+      overflow: hidden;
+    }
+
+    .moon-disc::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 65% 28%, rgba(165, 190, 224, 0.18) 0 12%, transparent 13%),
+        radial-gradient(circle at 28% 64%, rgba(165, 190, 224, 0.14) 0 15%, transparent 16%),
+        radial-gradient(circle at 58% 68%, rgba(165, 190, 224, 0.12) 0 9%, transparent 10%);
+    }
+
+    @keyframes moonBreathe {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+
+    /* Distant Hazy Horizon Hills */
+    .horizon-hills {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 9vh;
+      height: 18vh;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0.52;
+    }
+
+    /* Foreground Fluffy Snowfield */
+    .snowfield {
+      position: absolute;
+      left: -2%;
+      right: -2%;
+      bottom: -2px;
+      height: clamp(168px, 27vh, 238px);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .snowfield svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Countdown Card */
+    .countdown-card {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top, 12px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 20px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 8px 30px rgba(2, 8, 22, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      white-space: nowrap;
+      transition: transform 0.3s ease, border-color 0.3s ease;
+    }
+
+    .countdown-badge {
+      font-size: 16px;
+      line-height: 1;
+      filter: drop-shadow(0 0 6px rgba(255, 215, 110, 0.55));
+    }
+
+    .countdown-text {
+      font-size: clamp(13px, 2.2vw, 15px);
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    .countdown-days {
+      display: inline-block;
+      margin: 0 3px;
+      padding: 1px 8px;
+      border-radius: 8px;
+      background: rgba(255, 217, 112, 0.16);
+      border: 1px solid rgba(255, 217, 112, 0.35);
+      color: var(--gold);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 10px rgba(255, 217, 112, 0.45);
+    }
+
+    /* Main Tree Stage */
+    .tree-stage {
+      position: relative;
+      z-index: 10;
+      width: min(94vw, 620px);
+      height: calc(100dvh - 122px);
+      margin-bottom: 84px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .tree-aura {
+      position: absolute;
+      left: 50%;
+      bottom: 10%;
+      transform: translateX(-50%);
+      width: 78%;
+      height: 76%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, var(--tree-aura) 0%, transparent 68%);
+      filter: blur(26px);
+      pointer-events: none;
+      transition: background 0.9s ease;
+      z-index: 0;
+    }
+
+    .tree-svg {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      filter: drop-shadow(0 18px 28px rgba(4, 10, 24, 0.55));
+    }
+
+    .tree-hit-area {
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    /* Star Breathing Glow */
+    .top-star-group {
+      transform-origin: 300px 66px;
+      animation: starBreath 3.4s ease-in-out infinite;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .star-halo-circle {
+      transition: fill 0.8s ease, opacity 0.8s ease;
+      animation: haloPulse 3.4s ease-in-out infinite;
+      transform-origin: 300px 66px;
+    }
+
+    .star-rays {
+      transform-origin: 300px 66px;
+      animation: slowSpin 26s linear infinite;
+    }
+
+    @keyframes starBreath {
+      0%, 100% {
+        transform: scale(0.98);
+        filter: drop-shadow(0 0 12px var(--star-aura));
+      }
+      50% {
+        transform: scale(1.06);
+        filter: drop-shadow(0 0 26px var(--star-aura)) drop-shadow(0 0 46px rgba(255, 215, 110, 0.5));
+      }
+    }
+
+    @keyframes haloPulse {
+      0%, 100% { opacity: 0.52; transform: scale(0.92); }
+      50% { opacity: 0.88; transform: scale(1.12); }
+    }
+
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Fairy Lights */
+    .bulb-group {
+      pointer-events: none;
+    }
+
+    .bulb-halo,
+    .bulb-core {
+      transition: fill 0.8s ease, opacity 0.35s ease;
+      animation: bulbIdle var(--idle-dur, 2.8s) ease-in-out infinite;
+      animation-delay: var(--idle-delay, 0s);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    @keyframes bulbIdle {
+      0%, 100% { opacity: 0.72; transform: scale(0.94); }
+      50% { opacity: 1; transform: scale(1.14); }
+    }
+
+    .bulb-group.wave-flash .bulb-halo,
+    .bulb-group.wave-flash .bulb-core {
+      animation: waveShimmer 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation-delay: var(--wave-delay, 0ms);
+    }
+
+    @keyframes waveShimmer {
+      0%   { opacity: 0.85; transform: scale(1); filter: brightness(1); }
+      18%  { opacity: 1; transform: scale(1.85); filter: brightness(2.2); }
+      38%  { opacity: 0.55; transform: scale(0.9); filter: brightness(1.1); }
+      58%  { opacity: 1; transform: scale(1.65); filter: brightness(2); }
+      78%  { opacity: 0.7; transform: scale(1.05); filter: brightness(1.3); }
+      100% { opacity: 0.92; transform: scale(1); filter: brightness(1); }
+    }
+
+    /* Ornaments subtle sway */
+    .ornament-item {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .ornament-sway {
+      transform-box: fill-box;
+      transform-origin: top center;
+      transition: transform 0.3s ease;
+    }
+
+    .ornament-item:hover .ornament-sway {
+      transform: rotate(5deg) scale(1.06);
+    }
+
+    /* Wish Plaques */
+    .wish-plaque {
+      cursor: pointer;
+      pointer-events: auto;
+      transition: filter 0.25s ease;
+    }
+
+    .wish-plaque-sway {
+      transform-box: fill-box;
+      transform-origin: 50% 4%;
+      animation: plaqueSway var(--sway-dur, 4.6s) ease-in-out infinite;
+      animation-delay: var(--sway-delay, 0s);
+    }
+
+    .wish-plaque:hover {
+      filter: drop-shadow(0 0 12px rgba(255, 217, 112, 0.85));
+    }
+
+    .wish-plaque.newly-added .wish-plaque-sway {
+      animation: plaqueDrop 0.75s cubic-bezier(0.22, 1.28, 0.36, 1), plaqueSway var(--sway-dur, 4.6s) ease-in-out 0.75s infinite;
+    }
+
+    @keyframes plaqueSway {
+      0%, 100% { transform: rotate(-2.4deg); }
+      50% { transform: rotate(2.4deg); }
+    }
+
+    @keyframes plaqueDrop {
+      0% { opacity: 0; transform: scale(0.3) translateY(-16px); }
+      65% { opacity: 1; transform: scale(1.12) translateY(2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    /* Canvases */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 15;
+      transition: opacity 0.65s ease;
+    }
+
+    #snow-canvas.snow-off {
+      opacity: 0;
+    }
+
+    #sparkle-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 25;
+    }
+
+    /* Bottom Glassmorphism Control Dock */
+    .control-dock {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      transform: translateX(-50%);
+      z-index: 35;
+      width: min(94vw, 820px);
+      padding: 10px 14px;
+      border-radius: 20px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 14px 38px rgba(2, 8, 22, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .wish-form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 250px;
+      min-width: 0;
+    }
+
+    .wish-input {
+      flex: 1;
+      min-width: 0;
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-main);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .wish-input::placeholder {
+      color: rgba(220, 232, 255, 0.58);
+    }
+
+    .wish-input:focus {
+      border-color: rgba(255, 217, 112, 0.72);
+      background: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 0 0 3px rgba(255, 217, 112, 0.15);
+    }
+
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-btn {
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: transform 0.16s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.17);
+      border-color: rgba(255, 255, 255, 0.34);
+      transform: translateY(-1px);
+    }
+
+    .ctrl-btn:active {
+      transform: translateY(0) scale(0.97);
+    }
+
+    .ctrl-btn.primary {
+      background: linear-gradient(135deg, rgba(255, 217, 112, 0.92), rgba(229, 162, 46, 0.94));
+      border-color: rgba(255, 232, 163, 0.7);
+      color: #2c1905;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(235, 175, 55, 0.32);
+    }
+
+    .ctrl-btn.primary:hover {
+      background: linear-gradient(135deg, #ffe28a, #f0b03b);
+      box-shadow: 0 6px 20px rgba(235, 175, 55, 0.45);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(255, 217, 112, 0.2);
+      border-color: rgba(255, 217, 112, 0.55);
+      color: #ffe8a3;
+      box-shadow: 0 0 14px rgba(255, 217, 112, 0.2);
+    }
+
+    .ctrl-btn .icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .music-bars {
+      display: none;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+      margin-left: 2px;
+    }
+
+    .ctrl-btn.playing .music-bars {
+      display: inline-flex;
+    }
+
+    .music-bars span {
+      width: 2px;
+      height: 4px;
+      border-radius: 2px;
+      background: currentColor;
+      transition: height 0.2s ease;
+    }
+
+    .ctrl-btn.playing .music-bars span {
+      animation: eqBar 0.75s ease-in-out infinite alternate;
+    }
+    .ctrl-btn.playing .music-bars span:nth-child(2) { animation-delay: 0.2s; }
+    .ctrl-btn.playing .music-bars span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes eqBar {
+      from { height: 3px; }
+      to { height: 12px; }
+    }
+
+    /* Interactive Hint Pill */
+    .hint-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 80px;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 32;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(8, 20, 42, 0.72);
+      border: 1px solid rgba(255, 217, 112, 0.28);
+      color: #ffeab3;
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+
+    .hint-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Wish Viewer Modal */
+    .wish-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(4, 10, 24, 0.62);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    .wish-modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .wish-modal-card {
+      position: relative;
+      width: min(90vw, 340px);
+      padding: 28px 24px 22px;
+      border-radius: 20px;
+      background: linear-gradient(160deg, #6e4422 0%, #4e2d13 55%, #3d210c 100%);
+      border: 2px solid #e7be62;
+      box-shadow:
+        0 20px 55px rgba(0, 0, 0, 0.65),
+        0 0 32px rgba(255, 212, 102, 0.28),
+        inset 0 0 0 4px rgba(240, 198, 101, 0.16);
+      text-align: center;
+      transform: scale(0.92) translateY(10px);
+      transition: transform 0.3s cubic-bezier(0.22, 1.2, 0.36, 1);
+    }
+
+    .wish-modal-backdrop.open .wish-modal-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .wish-modal-tag {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: #f6d57a;
+      border: 1px solid rgba(246, 213, 122, 0.4);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .wish-modal-content {
+      font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
+      font-size: clamp(20px, 4.5vw, 25px);
+      line-height: 1.55;
+      color: #fff3cf;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      word-break: break-word;
+      margin-bottom: 14px;
+    }
+
+    .wish-modal-sub {
+      font-size: 12px;
+      color: rgba(255, 232, 180, 0.72);
+      margin-bottom: 18px;
+    }
+
+    .wish-modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .wish-modal-btn {
+      padding: 7px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(247, 213, 122, 0.55);
+      background: rgba(247, 213, 122, 0.16);
+      color: #ffe8a8;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .wish-modal-btn:hover {
+      background: rgba(247, 213, 122, 0.28);
+    }
+
+    .wish-modal-btn.danger {
+      border-color: rgba(255, 145, 145, 0.4);
+      background: rgba(200, 60, 60, 0.2);
+      color: #ffc8c8;
+    }
+
+    .wish-modal-btn.danger:hover {
+      background: rgba(200, 60, 60, 0.35);
+    }
+
+    /* Responsive Adjustments for Mobile */
+    @media (max-width: 680px) {
+      .tree-stage {
+        width: 98vw;
+        height: calc(100dvh - 160px);
+        margin-bottom: 112px;
+      }
+
+      .control-dock {
+        padding: 10px 12px;
+        gap: 8px;
+        border-radius: 18px;
+        bottom: max(10px, env(safe-area-inset-bottom, 10px));
+      }
+
+      .wish-form {
+        flex: 1 1 100%;
+      }
+
+      .action-group {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .ctrl-btn {
+        flex: 1;
+        padding: 0 8px;
+        font-size: 12px;
+        height: 36px;
+      }
+
+      .wish-form .ctrl-btn {
+        flex: 0 0 auto;
+        padding: 0 14px;
+      }
+
+      .wish-input {
+        height: 36px;
+        font-size: 13px;
+      }
+
+      .hint-toast {
+        bottom: 118px;
+      }
+
+      .moon-wrap {
+        top: 62px;
+        right: 16px;
+        width: 50px;
+        height: 50px;
+      }
+    }
+
+    @media (max-height: 640px) {
+      .tree-stage {
+        height: calc(100dvh - 135px);
+        margin-bottom: 92px;
+      }
+      .countdown-card {
+        padding: 6px 14px;
+        top: 8px;
+      }
+    }
+  </style>
+</head>
+<body data-light-mode="colorful">
+  <div class="scene">
+    <!-- Starry Sky -->
+    <div class="sky-layer" id="sky-layer" aria-hidden="true"></div>
+
+    <!-- Moon & Soft Halo -->
+    <div class="moon-wrap" aria-hidden="true">
+      <div class="moon-halo"></div>
+      <div class="moon-disc"></div>
+    </div>
+
+    <!-- Distant Horizon Silhouette -->
+    <svg class="horizon-hills" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="horizonGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#17345e" stop-opacity="0.55" />
+          <stop offset="100%" stop-color="#0d2142" stop-opacity="0.9" />
+        </linearGradient>
+      </defs>
+      <path d="M0,150 Q210,85 450,132 T920,115 T1440,140 L1440,220 L0,220 Z" fill="url(#horizonGrad)" />
+    </svg>
+
+    <!-- Foreground Fluffy Snowfield -->
+    <div class="snowfield" aria-hidden="true">
+      <svg viewBox="0 0 1440 240" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="snowBackGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#d5e5fa" />
+            <stop offset="100%" stop-color="#a5bddc" />
+          </linearGradient>
+          <linearGradient id="snowFrontGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="35%" stop-color="#eaf2fd" />
+            <stop offset="100%" stop-color="#bfd2ec" />
+          </linearGradient>
+          <radialGradient id="treeGroundShadow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#4e6a92" stop-opacity="0.52" />
+            <stop offset="65%" stop-color="#6b88b2" stop-opacity="0.2" />
+            <stop offset="100%" stop-color="#8aa8d0" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <!-- Back Snow Ridge -->
+        <path d="M0,120 C240,68 480,128 740,86 C1000,45 1230,108 1440,78 L1440,240 L0,240 Z" fill="url(#snowBackGrad)" opacity="0.82" />
+        <!-- Main Fluffy Snow Mound -->
+        <path d="M0,118 C220,156 420,88 720,96 C1010,104 1220,155 1440,112 L1440,240 L0,240 Z" fill="url(#snowFrontGrad)" />
+        <!-- Highlight Rim Along Snow Crest -->
+        <path d="M0,118 C220,156 420,88 720,96 C1010,104 1220,155 1440,112" fill="none" stroke="#ffffff" stroke-width="4" stroke-opacity="0.9" />
+        <!-- Soft Tree & Gift Ground Shadow -->
+        <ellipse cx="720" cy="144" rx="270" ry="30" fill="url(#treeGroundShadow)" />
+      </svg>
+    </div>
+
+    <!-- Top Floating Countdown Card -->
+    <header class="countdown-card" aria-live="polite">
+      <span class="countdown-badge" aria-hidden="true">🎄</span>
+      <div class="countdown-text" id="countdown-text">离圣诞节还有 <span class="countdown-days">--</span> 天</div>
+    </header>
+
+    <!-- Main Christmas Tree Stage -->
+    <main class="tree-stage">
+      <div class="tree-aura" id="tree-aura"></div>
+
+      <svg class="tree-svg" id="tree-svg" viewBox="0 0 600 760" role="img" aria-label="交互式圣诞树">
+        <defs>
+          <!-- Trunk Bark Gradient -->
+          <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#3c2212" />
+            <stop offset="35%" stop-color="#693e22" />
+            <stop offset="72%" stop-color="#533019" />
+            <stop offset="100%" stop-color="#2c170b" />
+          </linearGradient>
+
+          <!-- Evergreen Foliage Gradients (Back Shadow & Front Rich Pine) -->
+          <linearGradient id="pineShadowGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0b3023" />
+            <stop offset="100%" stop-color="#061d15" />
+          </linearGradient>
+
+          <linearGradient id="pineMidGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+            <stop offset="0%" stop-color="#1e6e4b" />
+            <stop offset="52%" stop-color="#145238" />
+            <stop offset="100%" stop-color="#0c3624" />
+          </linearGradient>
+
+          <linearGradient id="pineTopGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+            <stop offset="0%" stop-color="#2b895f" />
+            <stop offset="48%" stop-color="#186041" />
+            <stop offset="100%" stop-color="#0e3c28" />
+          </linearGradient>
+
+          <!-- Gold Bead & Foil Gradients -->
+          <radialGradient id="goldBeadGrad" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#fff9cf" />
+            <stop offset="38%" stop-color="#ffd566" />
+            <stop offset="78%" stop-color="#c9891b" />
+            <stop offset="100%" stop-color="#875408" />
+          </radialGradient>
+
+          <linearGradient id="goldFoilGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fff2b2" />
+            <stop offset="45%" stop-color="#f5c654" />
+            <stop offset="100%" stop-color="#b87814" />
+          </linearGradient>
+
+          <!-- Wood Plaque Gradient -->
+          <linearGradient id="woodPlaqueGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#8a5629" />
+            <stop offset="50%" stop-color="#6b3f1b" />
+            <stop offset="100%" stop-color="#4a2a0f" />
+          </linearGradient>
+
+          <!-- Glossy Bauble Gradients -->
+          <radialGradient id="redBaubleGrad" cx="34%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#ff8f8f" />
+            <stop offset="28%" stop-color="#de2839" />
+            <stop offset="74%" stop-color="#9e0e1e" />
+            <stop offset="100%" stop-color="#57040e" />
+          </radialGradient>
+
+          <radialGradient id="goldBaubleGrad" cx="34%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#fff8d4" />
+            <stop offset="30%" stop-color="#ffd252" />
+            <stop offset="74%" stop-color="#c98515" />
+            <stop offset="100%" stop-color="#784905" />
+          </radialGradient>
+
+          <!-- Velvet Bow Gradient -->
+          <linearGradient id="velvetRedGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#d62839" />
+            <stop offset="50%" stop-color="#9e1121" />
+            <stop offset="100%" stop-color="#630812" />
+          </linearGradient>
+
+          <!-- Star Halo Radial -->
+          <radialGradient id="starHaloGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fff7c2" stop-opacity="0.95" />
+            <stop offset="35%" stop-color="#ffd55c" stop-opacity="0.52" />
+            <stop offset="72%" stop-color="#ffb830" stop-opacity="0.14" />
+            <stop offset="100%" stop-color="#ffb830" stop-opacity="0" />
+          </radialGradient>
+
+          <!-- Soft Glow Filter for Fairy Lights -->
+          <filter id="bulbGlowFilter" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="4.5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <!-- Subtle Drop Shadow for Plaques -->
+          <filter id="plaqueShadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#030814" flood-opacity="0.58" />
+          </filter>
+        </defs>
+
+        <!-- Ground Snow Cushion Under Trunk & Gifts -->
+        <ellipse cx="300" cy="686" rx="195" ry="24" fill="#d8e8fa" opacity="0.22" />
+
+        <!-- Tree Trunk -->
+        <g id="tree-trunk">
+          <path d="M276,605 L324,605 L332,684 Q300,694 268,684 Z" fill="url(#trunkGrad)" />
+          <path d="M286,612 Q284,648 280,682 M304,615 Q306,650 308,683 M316,612 Q318,645 322,680" stroke="#2c170b" stroke-width="2" stroke-linecap="round" opacity="0.45" fill="none" />
+          <!-- Snow skirt collar around trunk -->
+          <path d="M258,683 Q280,671 300,677 Q320,671 342,683 Q322,695 300,693 Q278,695 258,683 Z" fill="#eaf3ff" opacity="0.92" />
+        </g>
+
+        <!-- Interactive Evergreen Canopy (Click Anywhere on Tree) -->
+        <g id="tree-canopy" class="tree-hit-area">
+          <!-- Tier 6 (Bottom Wide Tier) -->
+          <path d="M300,456 C225,498 148,554 96,604 C126,614 146,604 168,617 C192,629 216,614 242,626 C268,637 284,625 300,625 C316,625 332,637 358,626 C384,614 408,629 432,617 C454,604 474,614 504,604 C452,554 375,498 300,456 Z" fill="url(#pineShadowGrad)" />
+          <path d="M300,444 C232,486 154,544 106,592 C134,602 156,590 176,605 C200,618 224,600 248,614 C272,624 286,612 300,612 C314,612 328,624 352,614 C376,600 400,618 424,605 C444,590 466,602 494,592 C446,544 368,486 300,444 Z" fill="url(#pineMidGrad)" />
+
+          <!-- Tier 5 -->
+          <path d="M300,378 C236,416 170,466 124,514 C150,524 172,512 194,526 C216,538 238,522 260,534 C278,542 290,532 300,532 C310,532 322,542 340,534 C362,522 384,538 406,526 C428,512 450,524 476,514 C430,466 364,416 300,378 Z" fill="url(#pineShadowGrad)" />
+          <path d="M300,368 C240,406 176,458 134,504 C160,514 180,502 200,516 C220,526 242,512 262,522 C280,530 290,520 300,520 C310,520 320,530 338,522 C358,512 380,526 400,516 C420,502 440,514 466,504 C424,458 360,406 300,368 Z" fill="url(#pineMidGrad)" />
+
+          <!-- Tier 4 -->
+          <path d="M300,302 C246,338 190,384 152,428 C176,438 196,426 216,440 C236,450 256,436 276,446 C288,452 294,444 300,444 C306,444 312,452 324,446 C344,436 364,450 384,440 C404,426 424,438 448,428 C410,384 354,338 300,302 Z" fill="url(#pineShadowGrad)" />
+          <path d="M300,292 C250,328 196,374 162,418 C184,426 204,416 222,428 C240,438 258,424 276,434 C288,440 294,434 300,434 C306,434 312,440 324,434 C342,424 360,438 378,428 C396,416 416,426 438,418 C404,374 350,328 300,292 Z" fill="url(#pineMidGrad)" />
+
+          <!-- Tier 3 -->
+          <path d="M300,228 C258,262 212,302 182,342 C202,352 220,340 238,352 C256,362 272,348 286,356 C294,360 296,356 300,356 C304,356 306,360 314,356 C328,348 344,362 362,352 C380,340 398,352 418,342 C388,302 342,262 300,228 Z" fill="url(#pineShadowGrad)" />
+          <path d="M300,218 C260,252 218,292 190,332 C210,340 226,330 242,342 C258,350 274,338 288,346 C294,349 296,346 300,346 C304,346 306,349 312,346 C326,338 342,350 358,342 C374,330 390,340 410,332 C382,292 340,252 300,218 Z" fill="url(#pineTopGrad)" />
+
+          <!-- Tier 2 -->
+          <path d="M300,156 C268,188 232,222 210,258 C228,266 244,256 260,266 C274,274 286,264 300,266 C314,264 326,274 340,266 C356,256 372,266 390,258 C368,222 332,188 300,156 Z" fill="url(#pineShadowGrad)" />
+          <path d="M300,148 C270,180 236,214 216,248 C234,256 248,246 262,256 C276,264 288,254 300,256 C312,254 324,264 338,256 C352,246 366,256 384,248 C364,214 330,180 300,148 Z" fill="url(#pineTopGrad)" />
+
+          <!-- Tier 1 (Crown Apex) -->
+          <path d="M300,88 C278,120 254,154 238,186 C254,192 268,184 282,192 C292,197 296,192 300,192 C304,192 308,197 318,192 C332,184 346,192 362,186 C346,154 322,120 300,88 Z" fill="url(#pineShadowGrad)" />
+          <path d="M300,82 C280,114 258,146 244,178 C258,184 272,176 284,184 C292,188 296,184 300,184 C304,184 308,188 316,184 C328,176 342,184 356,178 C342,146 320,114 300,82 Z" fill="url(#pineTopGrad)" />
+
+          <!-- Subtle Foliage Texture Strokes & Frost Tips (Generated by JS for lushness) -->
+          <g id="foliage-details" opacity="0.65"></g>
+        </g>
+
+        <!-- Draped Golden Bead Chains -->
+        <g id="bead-chains" pointer-events="none"></g>
+
+        <!-- Glowing String Lights (Wires + Bulbs) -->
+        <g id="string-lights" pointer-events="none"></g>
+
+        <!-- Glossy Ornaments & Velvet Bows -->
+        <g id="ornaments-layer"></g>
+
+        <!-- Top 3D Glowing Five-Pointed Star -->
+        <g id="top-star" class="top-star-group">
+          <circle class="star-halo-circle" cx="300" cy="66" r="56" fill="url(#starHaloGrad)" />
+          <g class="star-rays" opacity="0.45">
+            <line x1="300" y1="18" x2="300" y2="114" stroke="#ffe89e" stroke-width="1.4" stroke-linecap="round" />
+            <line x1="252" y1="66" x2="348" y2="66" stroke="#ffe89e" stroke-width="1.4" stroke-linecap="round" />
+            <line x1="266" y1="32" x2="334" y2="100" stroke="#ffe89e" stroke-width="1" stroke-linecap="round" />
+            <line x1="334" y1="32" x2="266" y2="100" stroke="#ffe89e" stroke-width="1" stroke-linecap="round" />
+          </g>
+          <!-- 3D Faceted Star centered at (300, 66), outer R=31, inner r=13 -->
+          <g id="star-facets"></g>
+        </g>
+
+        <!-- Wish Plaques Layer -->
+        <g id="wish-plaques-layer"></g>
+
+        <!-- Gift Boxes Stacked Around Tree Base -->
+        <g id="gift-boxes" pointer-events="none">
+          <!-- Gift 1: Left Large Red Box with Gold Ribbon -->
+          <g transform="translate(152, 622)">
+            <ellipse cx="42" cy="64" rx="46" ry="7" fill="#6b88b2" opacity="0.32" />
+            <rect x="6" y="14" width="72" height="50" rx="4" fill="#b81d2c" />
+            <rect x="44" y="14" width="34" height="50" rx="4" fill="#8f121e" />
+            <rect x="2" y="6" width="80" height="14" rx="3" fill="#d92b3b" />
+            <rect x="44" y="6" width="38" height="14" rx="3" fill="#aa1826" />
+            <!-- Gold Ribbon -->
+            <rect x="36" y="6" width="12" height="58" fill="#f7ce5b" />
+            <rect x="6" y="34" width="72" height="9" fill="#f7ce5b" opacity="0.92" />
+            <!-- Bow -->
+            <path d="M42,7 C30,-7 16,0 24,8 C30,13 38,9 42,7 Z" fill="#ffe285" />
+            <path d="M42,7 C54,-7 68,0 60,8 C54,13 46,9 42,7 Z" fill="#e5b138" />
+            <circle cx="42" cy="7" r="4.5" fill="#fff0b3" />
+          </g>
+
+          <!-- Gift 2: Left-Center Cream/Ivory Box with Crimson Ribbon -->
+          <g transform="translate(226, 636)">
+            <ellipse cx="28" cy="48" rx="32" ry="6" fill="#6b88b2" opacity="0.3" />
+            <rect x="4" y="10" width="48" height="38" rx="3" fill="#f7edd8" />
+            <rect x="30" y="10" width="22" height="38" rx="3" fill="#dfd0b2" />
+            <rect x="1" y="4" width="54" height="11" rx="2.5" fill="#fff8eb" />
+            <rect x="23" y="4" width="10" height="44" fill="#c72232" />
+            <path d="M28,5 C19,-5 10,1 16,6 C20,10 25,7 28,5 Z" fill="#de3242" />
+            <path d="M28,5 C37,-5 46,1 40,6 C36,10 31,7 28,5 Z" fill="#a81624" />
+            <circle cx="28" cy="5" r="3.5" fill="#f04a5a" />
+          </g>
+
+          <!-- Gift 3: Right-Center Emerald Box with Champagne Gold Ribbon -->
+          <g transform="translate(318, 632)">
+            <ellipse cx="32" cy="54" rx="36" ry="6" fill="#6b88b2" opacity="0.3" />
+            <rect x="4" y="12" width="56" height="42" rx="4" fill="#176145" />
+            <rect x="34" y="12" width="26" height="42" rx="4" fill="#0f4530" />
+            <rect x="1" y="5" width="62" height="12" rx="3" fill="#1e7b58" />
+            <rect x="26" y="5" width="11" height="49" fill="#f2cf72" />
+            <rect x="4" y="28" width="56" height="8" fill="#f2cf72" opacity="0.9" />
+            <path d="M32,5 C22,-6 12,1 19,7 C24,11 29,8 32,5 Z" fill="#ffe699" />
+            <path d="M32,5 C42,-6 52,1 45,7 C40,11 35,8 32,5 Z" fill="#d8a73a" />
+            <circle cx="32" cy="5" r="4" fill="#fff2c2" />
+          </g>
+
+          <!-- Gift 4: Far Right Navy Blue Box with Silver-Gold Ribbon -->
+          <g transform="translate(382, 626)">
+            <ellipse cx="36" cy="58" rx="40" ry="6.5" fill="#6b88b2" opacity="0.32" />
+            <rect x="5" y="14" width="62" height="44" rx="4" fill="#234882" />
+            <rect x="39" y="14" width="28" height="44" rx="4" fill="#18335e" />
+            <rect x="2" y="7" width="68" height="13" rx="3" fill="#2e5ca3" />
+            <rect x="30" y="7" width="11" height="51" fill="#e6edf7" />
+            <path d="M36,7 C26,-5 16,1 22,8 C27,11 33,9 36,7 Z" fill="#ffffff" />
+            <path d="M36,7 C46,-5 56,1 50,8 C45,11 39,9 36,7 Z" fill="#c7d6ec" />
+            <circle cx="36" cy="7" r="4" fill="#ffffff" />
+          </g>
+
+          <!-- Gift 5: Front Small Golden Box -->
+          <g transform="translate(278, 650)">
+            <ellipse cx="22" cy="36" rx="25" ry="5" fill="#6b88b2" opacity="0.28" />
+            <rect x="4" y="8" width="36" height="28" rx="3" fill="#eab338" />
+            <rect x="24" y="8" width="16" height="28" rx="3" fill="#c68d1b" />
+            <rect x="2" y="3" width="40" height="9" rx="2" fill="#ffd25e" />
+            <rect x="18" y="3" width="8" height="33" fill="#b81d2c" />
+            <path d="M22,3 C15,-4 9,1 13,5 C16,7 20,5 22,3 Z" fill="#dc2d3e" />
+            <path d="M22,3 C29,-4 35,1 31,5 C28,7 24,5 22,3 Z" fill="#9c1421" />
+            <circle cx="22" cy="3" r="3" fill="#ff5465" />
+          </g>
+        </g>
+      </svg>
+    </main>
+
+    <!-- Multi-Depth Snowfall Canvas -->
+    <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+    <!-- Starlight Burst Particle Canvas -->
+    <canvas id="sparkle-canvas" aria-hidden="true"></canvas>
+
+    <!-- Subtle Hint Toast -->
+    <div class="hint-toast" id="hint-toast">✨ 点击圣诞树点亮星光 · 点击愿望牌可查看心愿</div>
+
+    <!-- Bottom Frosted Glass Control Bar -->
+    <footer class="control-dock" aria-label="圣诞树交互控制栏">
+      <form class="wish-form" id="wish-form">
+        <input
+          class="wish-input"
+          id="wish-input"
+          type="text"
+          maxlength="36"
+          placeholder="写下圣诞愿望，挂上枝头..."
+          autocomplete="off"
+        />
+        <button class="ctrl-btn primary" type="submit" id="hang-wish-btn">
+          <span>挂上愿望</span>
+        </button>
+      </form>
+
+      <div class="action-group">
+        <button class="ctrl-btn" type="button" id="music-btn" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+          <span id="music-label">播放铃音</span>
+          <span class="music-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
+
+        <button class="ctrl-btn" type="button" id="light-btn">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6"></path>
+            <path d="M10 22h4"></path>
+            <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
+          </svg>
+          <span id="light-label">多彩缤纷</span>
+        </button>
+
+        <button class="ctrl-btn active" type="button" id="snow-btn" aria-pressed="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="2" x2="12" y2="22"></line>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+            <line x1="19.07" y1="4.93" x2="4.93" y2="19.07"></line>
+          </svg>
+          <span id="snow-label">雪花：开</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Wish Viewer Modal -->
+    <div class="wish-modal-backdrop" id="wish-modal" role="dialog" aria-modal="true" aria-labelledby="wish-modal-content">
+      <div class="wish-modal-card">
+        <div class="wish-modal-tag">✨ 圣诞愿望牌 ✨</div>
+        <div class="wish-modal-content" id="wish-modal-content">岁岁平安</div>
+        <div class="wish-modal-sub" id="wish-modal-sub">愿星光伴随这个温柔的心愿</div>
+        <div class="wish-modal-actions">
+          <button class="wish-modal-btn danger" type="button" id="wish-delete-btn" hidden>取下此牌</button>
+          <button class="wish-modal-btn" type="button" id="wish-close-btn">收起愿望</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      function createSvgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        return el;
+      }
+
+      /* =========================================================
+       * 1. Sky Stars & Christmas Countdown
+       * ========================================================= */
+      function initSkyStars() {
+        const sky = document.getElementById("sky-layer");
+        const count = window.innerWidth < 680 ? 58 : 96;
+        const frag = document.createDocumentFragment();
+
+        for (let i = 0; i < count; i++) {
+          const dot = document.createElement("div");
+          const isCross = i % 13 === 0;
+          dot.className = isCross ? "star-dot cross" : "star-dot";
+          const size = isCross ? 2.6 : (0.9 + Math.random() * 1.9);
+          dot.style.width = `${size}px`;
+          dot.style.height = `${size}px`;
+          dot.style.left = `${(Math.random() * 98 + 1).toFixed(2)}%`;
+          dot.style.top = `${(Math.random() * 68 + 1).toFixed(2)}%`;
+          dot.style.setProperty("--dur", `${(2.6 + Math.random() * 4.2).toFixed(2)}s`);
+          dot.style.setProperty("--delay", `${(-Math.random() * 5).toFixed(2)}s`);
+          dot.style.setProperty("--min-op", (0.18 + Math.random() * 0.25).toFixed(2));
+          dot.style.setProperty("--max-op", (0.68 + Math.random() * 0.32).toFixed(2));
+          frag.appendChild(dot);
+        }
+        sky.appendChild(frag);
+      }
+
+      function updateCountdown() {
+        const el = document.getElementById("countdown-text");
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        let target = new Date(now.getFullYear(), 11, 25); // Month 11 = December
+
+        if (today.getTime() === target.getTime()) {
+          el.innerHTML = `<span class="countdown-days">圣诞快乐！</span>愿你岁岁常欢愉`;
+          return;
+        }
+        if (today.getTime() > target.getTime()) {
+          target = new Date(now.getFullYear() + 1, 11, 25);
+        }
+        const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        el.innerHTML = `离圣诞节还有 <span class="countdown-days">${diffDays}</span> 天`;
+      }
+
+      /* =========================================================
+       * 2. Procedural Tree Details: 3D Star, Foliage Needles,
+       *    Gold Bead Chains, Fairy Lights, Baubles & Velvet Bows
+       * ========================================================= */
+      function build3DStar() {
+        const container = document.getElementById("star-facets");
+        const cx = 300;
+        const cy = 66;
+        const outerR = 31;
+        const innerR = 13.5;
+        const points = [];
+
+        for (let i = 0; i < 10; i++) {
+          const angle = (-90 + i * 36) * (Math.PI / 180);
+          const r = i % 2 === 0 ? outerR : innerR;
+          points.push([
+            cx + Math.cos(angle) * r,
+            cy + Math.sin(angle) * r
+          ]);
+        }
+
+        const lightColors = ["#fff6bd", "#ffe173", "#ffd24c", "#f6bc33", "#e69f1a"];
+        const darkColors = ["#d99316", "#c67d10", "#e6a722", "#f5c546", "#ba710c"];
+
+        for (let i = 0; i < 10; i++) {
+          const p1 = points[i];
+          const p2 = points[(i + 1) % 10];
+          const isEven = i % 2 === 0;
+          const color = isEven ? lightColors[Math.floor(i / 2)] : darkColors[Math.floor(i / 2)];
+          const tri = createSvgEl("polygon", {
+            points: `${cx},${cy} ${p1[0].toFixed(1)},${p1[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`,
+            fill: color,
+            stroke: "#fff2b5",
+            "stroke-width": "0.35",
+            "stroke-linejoin": "round"
+          });
+          container.appendChild(tri);
+        }
+      }
+
+      function buildFoliageDetails() {
+        const g = document.getElementById("foliage-details");
+        const tiers = [
+          { yTop: 100, yBot: 178, halfW: 52, count: 10 },
+          { yTop: 170, yBot: 250, halfW: 82, count: 14 },
+          { yTop: 240, yBot: 336, halfW: 106, count: 18 },
+          { yTop: 315, yBot: 422, halfW: 132, count: 22 },
+          { yTop: 392, yBot: 508, halfW: 158, count: 26 },
+          { yTop: 468, yBot: 598, halfW: 186, count: 30 }
+        ];
+
+        tiers.forEach((t, tierIdx) => {
+          for (let i = 0; i < t.count; i++) {
+            const ratio = (i + 0.5) / t.count;
+            const y = t.yTop + Math.pow(ratio, 0.85) * (t.yBot - t.yTop);
+            const spread = ratio * t.halfW;
+            const x = 300 + (Math.sin(i * 3.7 + tierIdx) * 0.85) * spread;
+            const len = 10 + (i % 4) * 3;
+            const angle = (x < 300 ? -1 : 1) * (24 + (i % 5) * 6);
+            const rad = (angle * Math.PI) / 180;
+
+            g.appendChild(createSvgEl("path", {
+              d: `M${x.toFixed(1)},${y.toFixed(1)} q${(Math.sin(rad) * len * 0.5).toFixed(1)},${(len * 0.5).toFixed(1)} ${(Math.sin(rad) * len).toFixed(1)},${len.toFixed(1)}`,
+              stroke: i % 5 === 0 ? "#88d1b1" : "#2f9468",
+              "stroke-width": i % 5 === 0 ? "1.3" : "1.8",
+              "stroke-linecap": "round",
+              fill: "none",
+              opacity: i % 5 === 0 ? "0.45" : "0.7"
+            }));
+          }
+        });
+      }
+
+      // Quadratic Bezier Helper
+      function quadPoint(p0, p1, p2, t) {
+        const mt = 1 - t;
+        return {
+          x: mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x,
+          y: mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y
+        };
+      }
+
+      const garlands = [
+        { p0: { x: 256, y: 156 }, p1: { x: 300, y: 184 }, p2: { x: 344, y: 156 }, beads: 13, lights: 5 },
+        { p0: { x: 222, y: 234 }, p1: { x: 302, y: 274 }, p2: { x: 382, y: 232 }, beads: 20, lights: 7 },
+        { p0: { x: 194, y: 318 }, p1: { x: 300, y: 372 }, p2: { x: 410, y: 318 }, beads: 26, lights: 9 },
+        { p0: { x: 162, y: 404 }, p1: { x: 302, y: 468 }, p2: { x: 440, y: 404 }, beads: 32, lights: 11 },
+        { p0: { x: 132, y: 492 }, p1: { x: 300, y: 564 }, p2: { x: 470, y: 494 }, beads: 38, lights: 13 },
+        { p0: { x: 116, y: 572 }, p1: { x: 300, y: 632 }, p2: { x: 486, y: 572 }, beads: 42, lights: 14 }
+      ];
+
+      function buildBeadChains() {
+        const container = document.getElementById("bead-chains");
+        garlands.forEach((g) => {
+          // Subtle golden thread under beads
+          container.appendChild(createSvgEl("path", {
+            d: `M${g.p0.x},${g.p0.y} Q${g.p1.x},${g.p1.y} ${g.p2.x},${g.p2.y}`,
+            fill: "none",
+            stroke: "#d89c2e",
+            "stroke-width": "1.1",
+            opacity: "0.65"
+          }));
+
+          for (let i = 0; i <= g.beads; i++) {
+            const t = i / g.beads;
+            const pt = quadPoint(g.p0, g.p1, g.p2, t);
+            const r = i % 2 === 0 ? 3.2 : 2.3;
+            container.appendChild(createSvgEl("circle", {
+              cx: pt.x.toFixed(1),
+              cy: pt.y.toFixed(1),
+              r: r,
+              fill: "url(#goldBeadGrad)"
+            }));
+          }
+        });
+      }
+
+      /* =========================================================
+       * 3. Fairy String Lights & 3 Lighting Modes
+       * ========================================================= */
+      const LIGHT_MODES = [
+        {
+          id: "colorful",
+          label: "多彩缤纷",
+          palette: ["#ff4d6d", "#ffd447", "#43e896", "#4db8ff", "#ff8f3f", "#d57bff"]
+        },
+        {
+          id: "warm",
+          label: "暖金烛光",
+          palette: ["#fff1b8", "#ffd45e", "#ffb836", "#ffe38e", "#ff9e2c"]
+        },
+        {
+          id: "ice",
+          label: "冰蓝极光",
+          palette: ["#e6f9ff", "#7ee0ff", "#4cb5ff", "#a5f3eb", "#9fb8ff"]
+        }
+      ];
+
+      let currentLightModeIdx = 0;
+      const bulbElements = [];
+
+      function buildStringLights() {
+        const container = document.getElementById("string-lights");
+
+        garlands.forEach((g, gIdx) => {
+          // Slightly offset wire for string lights so it weaves naturally with beads
+          const lp0 = { x: g.p0.x + 4, y: g.p0.y - 12 };
+          const lp1 = { x: g.p1.x, y: g.p1.y - 14 };
+          const lp2 = { x: g.p2.x - 4, y: g.p2.y - 12 };
+
+          container.appendChild(createSvgEl("path", {
+            d: `M${lp0.x},${lp0.y} Q${lp1.x},${lp1.y} ${lp2.x},${lp2.y}`,
+            fill: "none",
+            stroke: "#112b1f",
+            "stroke-width": "1.6",
+            opacity: "0.75"
+          }));
+
+          for (let i = 1; i < g.lights; i++) {
+            const t = i / g.lights;
+            const pt = quadPoint(lp0, lp1, lp2, t);
+            const bulbGroup = createSvgEl("g", {
+              class: "bulb-group"
+            });
+
+            // Small socket
+            bulbGroup.appendChild(createSvgEl("rect", {
+              x: (pt.x - 1.8).toFixed(1),
+              y: (pt.y - 1.5).toFixed(1),
+              width: "3.6",
+              height: "3.2",
+              rx: "0.8",
+              fill: "#203329"
+            }));
+
+            const halo = createSvgEl("circle", {
+              class: "bulb-halo",
+              cx: pt.x.toFixed(1),
+              cy: (pt.y + 4.2).toFixed(1),
+              r: "10",
+              opacity: "0.22",
+              filter: "url(#bulbGlowFilter)"
+            });
+
+            const core = createSvgEl("circle", {
+              class: "bulb-core",
+              cx: pt.x.toFixed(1),
+              cy: (pt.y + 4.2).toFixed(1),
+              r: "3.4"
+            });
+
+            const glint = createSvgEl("circle", {
+              cx: (pt.x - 1.0).toFixed(1),
+              cy: (pt.y + 3.1).toFixed(1),
+              r: "1.15",
+              fill: "#ffffff",
+              opacity: "0.92"
+            });
+
+            const dur = (2.1 + ((i + gIdx) % 5) * 0.45).toFixed(2) + "s";
+            const delay = (-((i * 0.37 + gIdx * 0.6) % 3)).toFixed(2) + "s";
+            halo.style.setProperty("--idle-dur", dur);
+            halo.style.setProperty("--idle-delay", delay);
+            core.style.setProperty("--idle-dur", dur);
+            core.style.setProperty("--idle-delay", delay);
+
+            bulbGroup.appendChild(halo);
+            bulbGroup.appendChild(core);
+            bulbGroup.appendChild(glint);
+            container.appendChild(bulbGroup);
+
+            bulbElements.push({
+              group: bulbGroup,
+              halo,
+              core,
+              x: pt.x,
+              y: pt.y + 4.2,
+              index: bulbElements.length
+            });
+          }
+        });
+
+        applyLightMode(0);
+      }
+
+      function applyLightMode(modeIdx) {
+        currentLightModeIdx = modeIdx;
+        const mode = LIGHT_MODES[modeIdx];
+        document.body.setAttribute("data-light-mode", mode.id);
+        document.getElementById("light-label").textContent = mode.label;
+
+        bulbElements.forEach((b, idx) => {
+          const color = mode.palette[idx % mode.palette.length];
+          b.halo.setAttribute("fill", color);
+          b.core.setAttribute("fill", color);
+        });
+      }
+
+      function triggerLightWaveFlash(clickSvgX, clickSvgY) {
+        bulbElements.forEach((b) => {
+          const dist = Math.hypot(b.x - clickSvgX, b.y - clickSvgY);
+          const delayMs = Math.min(480, Math.round(dist * 0.95));
+          b.group.classList.remove("wave-flash");
+          void b.group.offsetWidth; // Force reflow for re-trigger
+          b.group.style.setProperty("--wave-delay", `${delayMs}ms`);
+          b.group.classList.add("wave-flash");
+        });
+      }
+
+      /* =========================================================
+       * 4. Glossy Baubles & Velvet Bows
+       * ========================================================= */
+      function buildOrnamentsAndBows() {
+        const container = document.getElementById("ornaments-layer");
+
+        const baubles = [
+          { x: 274, y: 184, r: 9.5, type: "red" },
+          { x: 326, y: 196, r: 9, type: "gold" },
+          { x: 236, y: 254, r: 11, type: "gold" },
+          { x: 304, y: 272, r: 11.5, type: "red" },
+          { x: 368, y: 258, r: 10, type: "red" },
+          { x: 204, y: 334, r: 12, type: "red" },
+          { x: 268, y: 356, r: 11, type: "gold" },
+          { x: 342, y: 348, r: 12.5, type: "gold" },
+          { x: 398, y: 336, r: 11, type: "red" },
+          { x: 174, y: 424, r: 13, type: "gold" },
+          { x: 242, y: 446, r: 13.5, type: "red" },
+          { x: 312, y: 432, r: 12, type: "gold" },
+          { x: 382, y: 448, r: 13, type: "red" },
+          { x: 432, y: 422, r: 12, type: "gold" },
+          { x: 146, y: 526, r: 14, type: "red" },
+          { x: 214, y: 546, r: 13.5, type: "gold" },
+          { x: 288, y: 530, r: 14.5, type: "red" },
+          { x: 366, y: 548, r: 14, type: "gold" },
+          { x: 446, y: 524, r: 13.5, type: "red" }
+        ];
+
+        baubles.forEach((b) => {
+          const g = createSvgEl("g", { class: "ornament-item" });
+          const sway = createSvgEl("g", { class: "ornament-sway" });
+          // Hanging thread
+          sway.appendChild(createSvgEl("line", {
+            x1: b.x, y1: b.y - b.r - 6,
+            x2: b.x, y2: b.y - b.r,
+            stroke: "#f4d378",
+            "stroke-width": "1.2"
+          }));
+          // Gold cap
+          sway.appendChild(createSvgEl("rect", {
+            x: b.x - 3.5,
+            y: b.y - b.r - 2.5,
+            width: "7",
+            height: "4.5",
+            rx: "1.2",
+            fill: "url(#goldFoilGrad)"
+          }));
+          // Sphere
+          sway.appendChild(createSvgEl("circle", {
+            cx: b.x,
+            cy: b.y,
+            r: b.r,
+            fill: b.type === "red" ? "url(#redBaubleGrad)" : "url(#goldBaubleGrad)"
+          }));
+          // Glossy Highlight
+          sway.appendChild(createSvgEl("ellipse", {
+            cx: b.x - b.r * 0.34,
+            cy: b.y - b.r * 0.34,
+            rx: b.r * 0.24,
+            ry: b.r * 0.14,
+            transform: `rotate(-32 ${b.x - b.r * 0.34} ${b.y - b.r * 0.34})`,
+            fill: "#ffffff",
+            opacity: "0.78"
+          }));
+          g.appendChild(sway);
+          container.appendChild(g);
+        });
+
+        // Velvet Bows
+        const bows = [
+          { x: 300, y: 122, s: 0.78 },
+          { x: 256, y: 214, s: 0.85 },
+          { x: 348, y: 288, s: 0.92 },
+          { x: 204, y: 388, s: 0.96 },
+          { x: 396, y: 478, s: 1.04 },
+          { x: 174, y: 578, s: 1.06 }
+        ];
+
+        bows.forEach((bw) => {
+          const g = createSvgEl("g", {
+            class: "ornament-item",
+            transform: `translate(${bw.x}, ${bw.y}) scale(${bw.s})`
+          });
+          const sway = createSvgEl("g", { class: "ornament-sway" });
+          // Tails
+          sway.appendChild(createSvgEl("path", {
+            d: "M-2,2 L-11,22 L-5,19 L-1,24 L0,3 Z",
+            fill: "#7c0a16"
+          }));
+          sway.appendChild(createSvgEl("path", {
+            d: "M2,2 L11,22 L5,19 L1,24 L0,3 Z",
+            fill: "#990f1e"
+          }));
+          // Left Loop
+          sway.appendChild(createSvgEl("path", {
+            d: "M0,0 C-14,-13 -24,-2 -16,7 C-10,12 -3,5 0,2 Z",
+            fill: "url(#velvetRedGrad)",
+            stroke: "#e04856",
+            "stroke-width": "0.5"
+          }));
+          // Right Loop
+          sway.appendChild(createSvgEl("path", {
+            d: "M0,0 C14,-13 24,-2 16,7 C10,12 3,5 0,2 Z",
+            fill: "url(#velvetRedGrad)",
+            stroke: "#e04856",
+            "stroke-width": "0.5"
+          }));
+          // Center Velvet Knot
+          sway.appendChild(createSvgEl("rect", {
+            x: "-4", y: "-4", width: "8", height: "8", rx: "3",
+            fill: "#c41b2c",
+            stroke: "#f58892",
+            "stroke-width": "0.4"
+          }));
+          g.appendChild(sway);
+          container.appendChild(g);
+        });
+      }
+
+      /* =========================================================
+       * 5. Wish Plaques System (Default: "岁岁平安")
+       * ========================================================= */
+      const STORAGE_KEY = "xmas_tree_wishes_v1";
+
+      // Carefully placed anchor coordinates on the tree foliage
+      const PLAQUE_SLOTS = [
+        { x: 318, y: 204 }, // Default slot for "岁岁平安"
+        { x: 248, y: 282 },
+        { x: 356, y: 314 },
+        { x: 222, y: 368 },
+        { x: 300, y: 388 },
+        { x: 382, y: 394 },
+        { x: 186, y: 468 },
+        { x: 266, y: 486 },
+        { x: 344, y: 482 },
+        { x: 422, y: 462 },
+        { x: 158, y: 554 },
+        { x: 246, y: 572 },
+        { x: 332, y: 576 },
+        { x: 416, y: 558 }
+      ];
+
+      let wishes = [];
+      let activeModalWishId = null;
+
+      function loadWishes() {
+        const defaultWish = { id: "default-peace", text: "岁岁平安", isDefault: true };
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              const userWishes = parsed.filter((w) => w && typeof w.text === "string" && !w.isDefault);
+              wishes = [defaultWish, ...userWishes];
+              return;
+            }
+          }
+        } catch (_) {
+          // Ignore storage access errors in restricted environments
+        }
+        wishes = [defaultWish];
+      }
+
+      function saveWishes() {
+        try {
+          const userWishes = wishes.filter((w) => !w.isDefault);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(userWishes));
+        } catch (_) {
+          // Ignore storage access errors
+        }
+      }
+
+      function getSlotForIndex(idx) {
+        if (idx < PLAQUE_SLOTS.length) {
+          return PLAQUE_SLOTS[idx];
+        }
+        // Deterministic organic fallback within lower-mid tree if > 14 wishes
+        const overflow = idx - PLAQUE_SLOTS.length;
+        const row = overflow % 4;
+        const y = 260 + row * 84;
+        const maxOffset = 45 + row * 42;
+        const dir = overflow % 2 === 0 ? 1 : -1;
+        const x = 300 + dir * ((overflow * 37) % maxOffset);
+        return { x, y };
+      }
+
+      function renderWishPlaques(newlyAddedId = null) {
+        const layer = document.getElementById("wish-plaques-layer");
+        layer.innerHTML = "";
+
+        wishes.forEach((wish, idx) => {
+          const pos = getSlotForIndex(idx);
+          const g = createSvgEl("g", {
+            class: wish.id === newlyAddedId ? "wish-plaque newly-added" : "wish-plaque",
+            transform: `translate(${pos.x}, ${pos.y})`,
+            filter: "url(#plaqueShadow)",
+            "data-wish-id": wish.id,
+            role: "button",
+            tabindex: "0",
+            "aria-label": `愿望牌：${wish.text}`
+          });
+
+          const sway = createSvgEl("g", { class: "wish-plaque-sway" });
+          sway.style.setProperty("--sway-dur", `${(4.1 + (idx % 4) * 0.55).toFixed(2)}s`);
+          sway.style.setProperty("--sway-delay", `${(-(idx * 0.8)).toFixed(2)}s`);
+
+          // Hanging Golden Cord
+          sway.appendChild(createSvgEl("line", {
+            x1: "0", y1: "-10", x2: "0", y2: "3",
+            stroke: "#f6d372",
+            "stroke-width": "1.6"
+          }));
+
+          // Gold Eyelet Ring
+          sway.appendChild(createSvgEl("circle", {
+            cx: "0", cy: "3", r: "2.6",
+            fill: "none",
+            stroke: "#ffe08c",
+            "stroke-width": "1.3"
+          }));
+
+          // Wooden Plaque Body (Pentagon / Arch Tag Shape)
+          sway.appendChild(createSvgEl("path", {
+            d: "M-16,7 L0,1 L16,7 L18,46 Q18,51 13,51 L-13,51 Q-18,51 -18,46 Z",
+            fill: "url(#woodPlaqueGrad)",
+            stroke: "url(#goldFoilGrad)",
+            "stroke-width": "1.8",
+            "stroke-linejoin": "round"
+          }));
+
+          // Inner Gold Foil Border Line
+          sway.appendChild(createSvgEl("path", {
+            d: "M-13,10 L0,5 L13,10 L14.5,45 Q14.5,47.5 11.5,47.5 L-11.5,47.5 Q-14.5,47.5 -14.5,45 Z",
+            fill: "none",
+            stroke: "#f5d06e",
+            "stroke-width": "0.7",
+            opacity: "0.75"
+          }));
+
+          // Little Red Tassel at Bottom
+          sway.appendChild(createSvgEl("line", {
+            x1: "0", y1: "51", x2: "0", y2: "61",
+            stroke: "#d92b3b",
+            "stroke-width": "2.4",
+            "stroke-linecap": "round"
+          }));
+          sway.appendChild(createSvgEl("circle", {
+            cx: "0", cy: "52", r: "2",
+            fill: "#ffd566"
+          }));
+
+          // Display Text (Vertical 4-char calligraphy style if <= 4 chars, otherwise compact label)
+          const cleanText = wish.text.trim();
+          const chars = Array.from(cleanText);
+          if (chars.length <= 4) {
+            const startY = chars.length <= 2 ? 24 : 18;
+            const stepY = chars.length === 4 ? 8.5 : 10;
+            chars.forEach((ch, ci) => {
+              const t = createSvgEl("text", {
+                x: "0",
+                y: (startY + ci * stepY).toFixed(1),
+                "text-anchor": "middle",
+                fill: "#ffeab0",
+                "font-size": "8.2",
+                "font-weight": "700",
+                "font-family": '"Songti SC", "STSong", "Noto Serif SC", serif'
+              });
+              t.textContent = ch;
+              sway.appendChild(t);
+            });
+          } else {
+            // Two short lines for longer wishes, click opens full text
+            const line1 = chars.slice(0, 3).join("");
+            const line2 = chars.length > 6 ? chars.slice(3, 5).join("") + "…" : chars.slice(3).join("");
+            const t1 = createSvgEl("text", {
+              x: "0", y: "25",
+              "text-anchor": "middle",
+              fill: "#ffeab0",
+              "font-size": "7.5",
+              "font-weight": "700",
+              "font-family": '"Songti SC", "STSong", "Noto Serif SC", serif'
+            });
+            t1.textContent = line1;
+            const t2 = createSvgEl("text", {
+              x: "0", y: "37",
+              "text-anchor": "middle",
+              fill: "#ffeab0",
+              "font-size": "7.5",
+              "font-weight": "700",
+              "font-family": '"Songti SC", "STSong", "Noto Serif SC", serif'
+            });
+            t2.textContent = line2;
+            sway.appendChild(t1);
+            sway.appendChild(t2);
+          }
+
+          g.appendChild(sway);
+
+          g.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openWishModal(wish);
+          });
+          g.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openWishModal(wish);
+            }
+          });
+
+          layer.appendChild(g);
+        });
+      }
+
+      function openWishModal(wish) {
+        activeModalWishId = wish.id;
+        const modal = document.getElementById("wish-modal");
+        document.getElementById("wish-modal-content").textContent = wish.text;
+        document.getElementById("wish-modal-sub").textContent = wish.isDefault
+          ? "树梢默认守护心愿 · 愿岁月常安"
+          : "挂在圣诞树上的心愿 · 点击树身可为它点亮星光";
+        const delBtn = document.getElementById("wish-delete-btn");
+        delBtn.hidden = !!wish.isDefault;
+        modal.classList.add("open");
+      }
+
+      function closeWishModal() {
+        document.getElementById("wish-modal").classList.remove("open");
+        activeModalWishId = null;
+      }
+
+      /* =========================================================
+       * 6. Multi-Depth Snowfall Canvas
+       * ========================================================= */
+      const snowCanvas = document.getElementById("snow-canvas");
+      const snowCtx = snowCanvas.getContext("2d");
+      let snowEnabled = true;
+      let snowFlakes = [];
+      let snowRafId = null;
+
+      function resizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        [snowCanvas, sparkleCanvas].forEach((cv) => {
+          cv.width = Math.floor(w * dpr);
+          cv.height = Math.floor(h * dpr);
+          cv.style.width = `${w}px`;
+          cv.style.height = `${h}px`;
+        });
+        snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        sparkleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function createSnowFlakes() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const isMobile = w < 680;
+        const farCount = isMobile ? 55 : 85;
+        const midCount = isMobile ? 35 : 55;
+        const nearCount = isMobile ? 16 : 26;
+
+        snowFlakes = [];
+
+        const pushLayer = (count, minR, maxR, minVy, maxVy, swayAmp, minOp, maxOp, soft) => {
+          for (let i = 0; i < count; i++) {
+            snowFlakes.push({
+              x: Math.random() * w,
+              y: Math.random() * h,
+              r: minR + Math.random() * (maxR - minR),
+              vy: minVy + Math.random() * (maxVy - minVy),
+              vx: (Math.random() - 0.4) * 0.25,
+              swayAmp: swayAmp * (0.6 + Math.random() * 0.8),
+              swaySpeed: 0.008 + Math.random() * 0.015,
+              phase: Math.random() * Math.PI * 2,
+              opacity: minOp + Math.random() * (maxOp - minOp),
+              soft
+            });
+          }
+        };
+
+        // Far, Mid, Near depth layers
+        pushLayer(farCount, 0.8, 1.8, 0.35, 0.72, 0.2, 0.28, 0.52, false);
+        pushLayer(midCount, 1.9, 3.3, 0.75, 1.35, 0.48, 0.5, 0.78, false);
+        pushLayer(nearCount, 3.8, 6.2, 1.25, 2.05, 0.85, 0.55, 0.85, true);
+      }
+
+      function renderSnowLoop() {
+        if (!snowEnabled) {
+          snowRafId = null;
+          return;
+        }
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        snowCtx.clearRect(0, 0, w, h);
+
+        for (let i = 0; i < snowFlakes.length; i++) {
+          const f = snowFlakes[i];
+          f.phase += f.swaySpeed;
+          f.y += f.vy;
+          f.x += f.vx + Math.sin(f.phase) * f.swayAmp;
+
+          if (f.y > h + 10) {
+            f.y = -10;
+            f.x = Math.random() * w;
+          }
+          if (f.x > w + 10) f.x = -10;
+          if (f.x < -10) f.x = w + 10;
+
+          if (f.soft) {
+            const grad = snowCtx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+            grad.addColorStop(0, `rgba(255, 255, 255, ${f.opacity})`);
+            grad.addColorStop(0.55, `rgba(235, 246, 255, ${f.opacity * 0.65})`);
+            grad.addColorStop(1, "rgba(235, 246, 255, 0)");
+            snowCtx.fillStyle = grad;
+            snowCtx.beginPath();
+            snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            snowCtx.fill();
+          } else {
+            snowCtx.fillStyle = `rgba(244, 249, 255, ${f.opacity})`;
+            snowCtx.beginPath();
+            snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            snowCtx.fill();
+          }
+        }
+
+        snowRafId = requestAnimationFrame(renderSnowLoop);
+      }
+
+      /* =========================================================
+       * 7. Golden Starlight Particle Burst Canvas
+       * ========================================================= */
+      const sparkleCanvas = document.getElementById("sparkle-canvas");
+      const sparkleCtx = sparkleCanvas.getContext("2d");
+      let particles = [];
+      let shockwaves = [];
+      let sparkleRafId = null;
+
+      function spawnStarlightBurst(clientX, clientY, count = 34) {
+        const mode = LIGHT_MODES[currentLightModeIdx];
+        const colors = mode.id === "ice"
+          ? ["#ffffff", "#a3ecff", "#ffe99e", "#6fd3ff"]
+          : ["#fff9cc", "#ffd966", "#ffbe3b", "#ffffff"];
+
+        shockwaves.push({
+          x: clientX,
+          y: clientY,
+          r: 4,
+          maxR: 72,
+          alpha: 0.75,
+          color: mode.id === "ice" ? "160, 232, 255" : "255, 220, 120"
+        });
+
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+          const speed = 1.6 + Math.random() * 4.6;
+          particles.push({
+            x: clientX,
+            y: clientY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.1,
+            size: 2.6 + Math.random() * 4.2,
+            alpha: 1,
+            decay: 0.016 + Math.random() * 0.015,
+            rot: Math.random() * Math.PI,
+            vRot: (Math.random() - 0.5) * 0.16,
+            isStar: i % 2 === 0,
+            color: colors[i % colors.length]
+          });
+        }
+
+        if (!sparkleRafId) {
+          sparkleRafId = requestAnimationFrame(renderSparkleLoop);
+        }
+      }
+
+      function drawFourPointStar(ctx, x, y, r, rot, color, alpha) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const radius = i % 2 === 0 ? r : r * 0.28;
+          const a = (i * Math.PI) / 4;
+          const px = Math.cos(a) * radius;
+          const py = Math.sin(a) * radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function renderSparkleLoop() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        sparkleCtx.clearRect(0, 0, w, h);
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.r += (sw.maxR - sw.r) * 0.16;
+          sw.alpha -= 0.042;
+          if (sw.alpha <= 0) {
+            shockwaves.splice(i, 1);
+            continue;
+          }
+          sparkleCtx.strokeStyle = `rgba(${sw.color}, ${sw.alpha.toFixed(3)})`;
+          sparkleCtx.lineWidth = 2;
+          sparkleCtx.beginPath();
+          sparkleCtx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          sparkleCtx.stroke();
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.07; // Gentle gravity
+          p.vx *= 0.985;
+          p.rot += p.vRot;
+          p.alpha -= p.decay;
+
+          if (p.alpha <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          if (p.isStar) {
+            drawFourPointStar(sparkleCtx, p.x, p.y, p.size * 1.45, p.rot, p.color, p.alpha);
+          } else {
+            sparkleCtx.save();
+            sparkleCtx.globalAlpha = Math.max(0, p.alpha);
+            sparkleCtx.fillStyle = p.color;
+            sparkleCtx.beginPath();
+            sparkleCtx.arc(p.x, p.y, p.size * 0.55, 0, Math.PI * 2);
+            sparkleCtx.fill();
+            sparkleCtx.restore();
+          }
+        }
+
+        if (particles.length > 0 || shockwaves.length > 0) {
+          sparkleRafId = requestAnimationFrame(renderSparkleLoop);
+        } else {
+          sparkleCtx.clearRect(0, 0, w, h);
+          sparkleRafId = null;
+        }
+      }
+
+      /* =========================================================
+       * 8. Web Audio API Music Box ("Jingle Bells" / 铃儿响叮当)
+       * ========================================================= */
+      const NOTE_FREQ = {
+        G3: 196.00, A3: 220.00, B3: 246.94,
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00
+      };
+
+      // Melody + gentle music-box accompaniment: [melodyNote, bassNote, beats]
+      const JINGLE_BELLS_SCORE = [
+        // Chorus Part 1: Jingle bells, jingle bells, jingle all the way
+        ["E5", "C4", 1], ["E5", null, 1], ["E5", "G3", 2],
+        ["E5", "C4", 1], ["E5", null, 1], ["E5", "G3", 2],
+        ["E5", "C4", 1], ["G5", "E4", 1], ["C5", "G4", 1.5], ["D5", null, 0.5],
+        ["E5", "C4", 4],
+        // Oh what fun it is to ride in a one-horse open sleigh
+        ["F5", "F4", 1], ["F5", null, 1], ["F5", "A3", 1.5], ["F5", null, 0.5],
+        ["F5", "C4", 1], ["E5", null, 1], ["E5", "G3", 1], ["E5", null, 0.5], ["E5", null, 0.5],
+        ["E5", "D4", 1], ["D5", null, 1], ["D5", "G3", 1], ["E5", null, 1],
+        ["D5", "G3", 2], ["G5", "B3", 2],
+        // Chorus Part 2: Jingle bells...
+        ["E5", "C4", 1], ["E5", null, 1], ["E5", "G3", 2],
+        ["E5", "C4", 1], ["E5", null, 1], ["E5", "G3", 2],
+        ["E5", "C4", 1], ["G5", "E4", 1], ["C5", "G4", 1.5], ["D5", null, 0.5],
+        ["E5", "C4", 4],
+        // Oh what fun it is to ride in a one-horse open sleigh!
+        ["F5", "F4", 1], ["F5", null, 1], ["F5", "A3", 1.5], ["F5", null, 0.5],
+        ["F5", "C4", 1], ["E5", null, 1], ["E5", "G3", 1], ["E5", null, 0.5], ["E5", null, 0.5],
+        ["G5", "G3", 1], ["G5", null, 1], ["F5", "B3", 1], ["D5", null, 1],
+        ["C5", "C4", 3.5], [null, null, 0.5],
+        // Verse: Dashing through the snow...
+        ["G4", "C4", 1], ["E5", null, 1], ["D5", "G3", 1], ["C5", null, 1],
+        ["G4", "C4", 3], ["G4", null, 0.5], ["G4", null, 0.5],
+        ["G4", "C4", 1], ["E5", null, 1], ["D5", "G3", 1], ["C5", null, 1],
+        ["A4", "F3", 4],
+        ["A4", "F4", 1], ["F5", null, 1], ["E5", "C4", 1], ["D5", null, 1],
+        ["B4", "G3", 4],
+        ["G5", "G3", 1], ["G5", null, 1], ["F5", "B3", 1], ["D5", null, 1],
+        ["E5", "C4", 4],
+        ["G4", "C4", 1], ["E5", null, 1], ["D5", "G3", 1], ["C5", null, 1],
+        ["G4", "C4", 4],
+        ["G4", "C4", 1], ["E5", null, 1], ["D5", "G3", 1], ["C5", null, 1],
+        ["A4", "F3", 3], ["A4", null, 1],
+        ["A4", "F4", 1], ["F5", null, 1], ["E5", "C4", 1], ["D5", null, 1],
+        ["G5", "G3", 1], ["G5", null, 1], ["G5", null, 1], ["G5", null, 1],
+        ["A5", "G3", 1], ["G5", null, 1], ["F5", "B3", 1], ["D5", null, 1],
+        ["C5", "C4", 3.5], [null, null, 0.5]
+      ];
+
+      class MusicBoxPlayer {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.isPlaying = false;
+          this.stepIdx = 0;
+          this.nextNoteTime = 0;
+          this.timerId = null;
+          this.beatDuration = 0.285; // ~210 eighth/quarter feel -> bright & crisp
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+
+            const compressor = this.ctx.createDynamicsCompressor();
+            compressor.threshold.value = -16;
+            compressor.ratio.value = 4;
+
+            const lowpass = this.ctx.createBiquadFilter();
+            lowpass.type = "lowpass";
+            lowpass.frequency.value = 5200;
+
+            const delay = this.ctx.createDelay();
+            delay.delayTime.value = 0.19;
+            const delayFeedback = this.ctx.createGain();
+            delayFeedback.gain.value = 0.18;
+            const delayWet = this.ctx.createGain();
+            delayWet.gain.value = 0.22;
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = 0.65;
+
+            this.masterGain.connect(lowpass);
+            lowpass.connect(compressor);
+
+            // Subtle shimmering echo
+            lowpass.connect(delay);
+            delay.connect(delayFeedback);
+            delayFeedback.connect(delay);
+            delay.connect(delayWet);
+            delayWet.connect(compressor);
+
+            compressor.connect(this.ctx.destination);
+          }
+          if (this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+        }
+
+        playBellNote(freq, time, duration, volume = 0.28) {
+          if (!freq || !this.ctx) return;
+
+          // Primary pure chime
+          const osc1 = this.ctx.createOscillator();
+          const gain1 = this.ctx.createGain();
+          osc1.type = "sine";
+          osc1.frequency.setValueAtTime(freq, time);
+
+          gain1.gain.setValueAtTime(0.0001, time);
+          gain1.gain.linearRampToValueAtTime(volume, time + 0.008);
+          gain1.gain.exponentialRampToValueAtTime(0.0008, time + Math.max(0.45, duration * 1.45));
+
+          osc1.connect(gain1);
+          gain1.connect(this.masterGain);
+          osc1.start(time);
+          osc1.stop(time + Math.max(0.5, duration * 1.55));
+
+          // Metallic music-box overtone (2x & 3x harmonic)
+          const osc2 = this.ctx.createOscillator();
+          const gain2 = this.ctx.createGain();
+          osc2.type = "triangle";
+          osc2.frequency.setValueAtTime(freq * 2, time);
+
+          gain2.gain.setValueAtTime(0.0001, time);
+          gain2.gain.linearRampToValueAtTime(volume * 0.28, time + 0.004);
+          gain2.gain.exponentialRampToValueAtTime(0.0005, time + 0.24);
+
+          osc2.connect(gain2);
+          gain2.connect(this.masterGain);
+          osc2.start(time);
+          osc2.stop(time + 0.28);
+
+          const osc3 = this.ctx.createOscillator();
+          const gain3 = this.ctx.createGain();
+          osc3.type = "sine";
+          osc3.frequency.setValueAtTime(freq * 3.01, time);
+
+          gain3.gain.setValueAtTime(0.0001, time);
+          gain3.gain.linearRampToValueAtTime(volume * 0.11, time + 0.003);
+          gain3.gain.exponentialRampToValueAtTime(0.0003, time + 0.12);
+
+          osc3.connect(gain3);
+          gain3.connect(this.masterGain);
+          osc3.start(time);
+          osc3.stop(time + 0.15);
+        }
+
+        scheduler() {
+          if (!this.isPlaying) return;
+          while (this.nextNoteTime < this.ctx.currentTime + 0.18) {
+            const [melody, bass, beats] = JINGLE_BELLS_SCORE[this.stepIdx];
+            const dur = beats * this.beatDuration;
+
+            if (melody && NOTE_FREQ[melody]) {
+              this.playBellNote(NOTE_FREQ[melody], this.nextNoteTime, dur, 0.26);
+            }
+            if (bass && NOTE_FREQ[bass]) {
+              this.playBellNote(NOTE_FREQ[bass], this.nextNoteTime, dur * 1.2, 0.11);
+            }
+
+            this.nextNoteTime += dur;
+            this.stepIdx = (this.stepIdx + 1) % JINGLE_BELLS_SCORE.length;
+          }
+        }
+
+        start() {
+          this.ensureContext();
+          if (this.isPlaying) return;
+          this.isPlaying = true;
+          this.nextNoteTime = this.ctx.currentTime + 0.05;
+          this.timerId = setInterval(() => this.scheduler(), 45);
+        }
+
+        pause() {
+          this.isPlaying = false;
+          if (this.timerId) {
+            clearInterval(this.timerId);
+            this.timerId = null;
+          }
+          if (this.ctx && this.ctx.state === "running") {
+            this.ctx.suspend();
+          }
+        }
+
+        toggle() {
+          if (this.isPlaying) {
+            this.pause();
+          } else {
+            this.start();
+          }
+          return this.isPlaying;
+        }
+      }
+
+      /* =========================================================
+       * 9. Helpers & Event Wiring
+       * ========================================================= */
+      function clientToSvgPoint(svgEl, clientX, clientY) {
+        const rect = svgEl.getBoundingClientRect();
+        const vb = svgEl.viewBox.baseVal;
+        return {
+          x: ((clientX - rect.left) / rect.width) * vb.width,
+          y: ((clientY - rect.top) / rect.height) * vb.height
+        };
+      }
+
+      function svgToClientPoint(svgEl, svgX, svgY) {
+        const rect = svgEl.getBoundingClientRect();
+        const vb = svgEl.viewBox.baseVal;
+        return {
+          x: rect.left + (svgX / vb.width) * rect.width,
+          y: rect.top + (svgY / vb.height) * rect.height
+        };
+      }
+
+      let toastTimer = null;
+      function showToast(msg, duration = 2600) {
+        const toast = document.getElementById("hint-toast");
+        toast.textContent = msg;
+        toast.classList.add("visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove("visible");
+        }, duration);
+      }
+
+      function initInteractions() {
+        const treeSvg = document.getElementById("tree-svg");
+        const canopy = document.getElementById("tree-canopy");
+        const topStar = document.getElementById("top-star");
+        const wishForm = document.getElementById("wish-form");
+        const wishInput = document.getElementById("wish-input");
+        const musicBtn = document.getElementById("music-btn");
+        const musicLabel = document.getElementById("music-label");
+        const lightBtn = document.getElementById("light-btn");
+        const snowBtn = document.getElementById("snow-btn");
+        const snowLabel = document.getElementById("snow-label");
+        const wishModal = document.getElementById("wish-modal");
+        const wishCloseBtn = document.getElementById("wish-close-btn");
+        const wishDeleteBtn = document.getElementById("wish-delete-btn");
+
+        const musicPlayer = new MusicBoxPlayer();
+
+        // Click anywhere on tree canopy -> wave light flash + starlight burst
+        function handleTreeClick(e) {
+          const clientX = e.clientX || (e.touches && e.touches[0].clientX) || window.innerWidth / 2;
+          const clientY = e.clientY || (e.touches && e.touches[0].clientY) || window.innerHeight / 2;
+          const svgPt = clientToSvgPoint(treeSvg, clientX, clientY);
+          triggerLightWaveFlash(svgPt.x, svgPt.y);
+          spawnStarlightBurst(clientX, clientY, 36);
+        }
+
+        canopy.addEventListener("click", handleTreeClick);
+        topStar.addEventListener("click", handleTreeClick);
+
+        // Hang wish form
+        wishForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const text = wishInput.value.trim();
+          if (!text) {
+            showToast("✨ 先写下一句愿望再挂上树梢吧~");
+            wishInput.focus();
+            return;
+          }
+          const newWish = {
+            id: `wish-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            text,
+            isDefault: false
+          };
+          const newIdx = wishes.length;
+          wishes.push(newWish);
+          saveWishes();
+          renderWishPlaques(newWish.id);
+          wishInput.value = "";
+
+          // Celebrate with starlight burst at the new plaque position!
+          const slot = getSlotForIndex(newIdx);
+          const clientPt = svgToClientPoint(treeSvg, slot.x, slot.y + 24);
+          spawnStarlightBurst(clientPt.x, clientPt.y, 40);
+          triggerLightWaveFlash(slot.x, slot.y);
+          showToast(`🎋 愿望「${text}」已挂上圣诞树！`);
+        });
+
+        // Music Box Toggle
+        musicBtn.addEventListener("click", () => {
+          const playing = musicPlayer.toggle();
+          musicBtn.classList.toggle("playing", playing);
+          musicBtn.classList.toggle("active", playing);
+          musicBtn.setAttribute("aria-pressed", String(playing));
+          musicLabel.textContent = playing ? "暂停铃音" : "播放铃音";
+        });
+
+        // Lighting Mode Switcher (3 modes)
+        lightBtn.addEventListener("click", () => {
+          const nextIdx = (currentLightModeIdx + 1) % LIGHT_MODES.length;
+          applyLightMode(nextIdx);
+          triggerLightWaveFlash(300, 340);
+          showToast(`💡 已切换为「${LIGHT_MODES[nextIdx].label}」灯光`);
+        });
+
+        // Snowfall Toggle
+        snowBtn.addEventListener("click", () => {
+          snowEnabled = !snowEnabled;
+          snowBtn.classList.toggle("active", snowEnabled);
+          snowBtn.setAttribute("aria-pressed", String(snowEnabled));
+          snowLabel.textContent = snowEnabled ? "雪花：开" : "雪花：关";
+          snowCanvas.classList.toggle("snow-off", !snowEnabled);
+          if (snowEnabled && !snowRafId) {
+            snowRafId = requestAnimationFrame(renderSnowLoop);
+          }
+        });
+
+        // Wish Modal Controls
+        wishCloseBtn.addEventListener("click", closeWishModal);
+        wishModal.addEventListener("click", (e) => {
+          if (e.target === wishModal) closeWishModal();
+        });
+        wishDeleteBtn.addEventListener("click", () => {
+          if (!activeModalWishId) return;
+          wishes = wishes.filter((w) => w.id !== activeModalWishId || w.isDefault);
+          saveWishes();
+          renderWishPlaques();
+          closeWishModal();
+          showToast("🍃 已取下愿望牌");
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") closeWishModal();
+        });
+
+        // Show gentle welcome hint briefly
+        setTimeout(() => {
+          showToast("✨ 点击圣诞树点亮星光 · 点击愿望牌可查看心愿", 3800);
+        }, 700);
+      }
+
+      /* =========================================================
+       * 10. Bootstrap Application
+       * ========================================================= */
+      initSkyStars();
+      updateCountdown();
+      build3DStar();
+      buildFoliageDetails();
+      buildBeadChains();
+      buildStringLights();
+      buildOrnamentsAndBows();
+      loadWishes();
+      renderWishPlaques();
+      resizeCanvases();
+      createSnowFlakes();
+      renderSnowLoop();
+      initInteractions();
+
+      window.addEventListener("resize", () => {
+        resizeCanvases();
+        createSnowFlakes();
+      });
+    })();
+  </script>
+</body>
+</html>
