@@ -234,9 +234,9 @@
     .tree-stage {
       position: relative;
       z-index: 10;
-      width: min(94vw, 620px);
-      height: calc(100dvh - 122px);
-      margin-bottom: 84px;
+      width: min(97vw, 980px);
+      height: calc(100dvh - 104px);
+      margin-bottom: 76px;
       display: flex;
       align-items: flex-end;
       justify-content: center;
@@ -1665,22 +1665,24 @@
           // Ignore storage access errors
         }
       }
-      const PLAQUE_SLOTS = [
-        { x: 318, y: 204 }, // Default slot for "岁岁平安"
-        { x: 248, y: 282 },
-        { x: 356, y: 314 },
-        { x: 222, y: 368 },
-        { x: 300, y: 388 },
-        { x: 382, y: 394 },
-        { x: 186, y: 468 },
-        { x: 266, y: 486 },
-        { x: 344, y: 482 },
-        { x: 422, y: 462 },
-        { x: 158, y: 554 },
-        { x: 246, y: 572 },
-        { x: 332, y: 576 },
-        { x: 416, y: 558 }
-      ];
+      // Wish-plaque slots: a dense grid across the foliage so many more
+      // wishes fit on the tree at once (~63 slots). The foliage is a
+      // triangle — narrow at the top, wide at the bottom — so each row's
+      // half-width grows with y. Plaques are drawn at 0.78 scale (see
+      // renderWishPlaques) so they fit the tighter grid.
+      const PLAQUE_SLOTS = (() => {
+        const slots = [{ x: 300, y: 200 }]; // Default slot for "岁岁平安"
+        const rows = [250, 300, 350, 400, 450, 500, 550, 600];
+        for (const y of rows) {
+          const halfW = Math.min(205, 40 + (y - 180) * 0.55);
+          const count = Math.max(1, Math.floor((halfW * 2 - 24) / 36));
+          for (let i = 0; i < count; i++) {
+            const x = count === 1 ? 300 : Math.round(300 - halfW + 18 + (i * (halfW * 2 - 36)) / (count - 1));
+            slots.push({ x, y });
+          }
+        }
+        return slots;
+      })();
 
       let wishes = [];
       let activeModalWishId = null;
@@ -1689,13 +1691,13 @@
         if (idx < PLAQUE_SLOTS.length) {
           return PLAQUE_SLOTS[idx];
         }
-        // Deterministic organic fallback within lower-mid tree if > 14 wishes
+        // Beyond the grid: keep placing in tight rows across the lower tree.
         const overflow = idx - PLAQUE_SLOTS.length;
-        const row = overflow % 4;
-        const y = 260 + row * 84;
+        const row = overflow % 6;
+        const y = 250 + row * 58;
         const maxOffset = 45 + row * 42;
         const dir = overflow % 2 === 0 ? 1 : -1;
-        const x = 300 + dir * ((overflow * 37) % maxOffset);
+        const x = 300 + dir * ((overflow * 29) % maxOffset);
         return { x, y };
       }
 
@@ -1707,7 +1709,7 @@
           const pos = getSlotForIndex(idx);
           const g = createSvgEl("g", {
             class: wish.id === newlyAddedId ? "wish-plaque newly-added" : "wish-plaque",
-            transform: `translate(${pos.x}, ${pos.y})`,
+            transform: `translate(${pos.x}, ${pos.y}) scale(0.78)`,
             filter: "url(#plaqueShadow)",
             "data-wish-id": wish.id,
             role: "button",
